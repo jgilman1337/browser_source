@@ -155,6 +155,11 @@ export function applyConfigDefaults(parsed: unknown): StreamerConfig {
 		throw new Error(`Invalid config:\n${z.prettifyError(result.error)}`);
 	}
 
+	const outputUrlOverride = process.env.OUTPUT_URL?.trim();
+	if (outputUrlOverride) {
+		return { ...result.data, outputUrl: outputUrlOverride };
+	}
+
 	return result.data;
 }
 

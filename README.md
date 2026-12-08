@@ -115,6 +115,13 @@ The container pushes to **`host.docker.internal`**, not `localhost`. Inside the 
 
 `npm run docker:run` adds `--add-host=host.docker.internal:host-gateway` so this works on Linux. Docker Desktop provides `host.docker.internal` automatically on Mac/Windows.
 
+**Linux native Docker + local ffplay:** some hosts cannot complete SRT to `host.docker.internal` (`172.17.0.1`) even when plain UDP works. Use host networking and loopback instead—no `config.json` edit (`OUTPUT_URL` overrides `outputUrl` for that run):
+
+```bash
+bun run listen   # or: SRT_LISTEN_URL='srt://127.0.0.1:5000?mode=listener' bun run listen
+bun run docker:run:bun:host
+```
+
 ## Deployment with datarhei Restreamer
 
 Want to use this project in production? [Datarhei Restreamer](https://datarhei.github.io/restreamer/)
@@ -412,6 +419,7 @@ Scripts work with `npm run` or `bun run`. Node is the default Docker runtime.
 | `npm run docker:build:bun`  | Build the Bun image (`browser_source-bun`, `Dockerfile.bun`)                    |
 | `npm run docker:run`        | Rebuild + run the Node image (`--gpus all`, `--device /dev/dri`, `SYS_ADMIN`, `config.json`) |
 | `npm run docker:run:bun`    | Rebuild + run the Bun image                                                     |
+| `npm run docker:run:bun:host` | Same as above with `--network host` and `OUTPUT_URL` → `127.0.0.1:5000` (Linux local ffplay) |
 
 The container only receives a read-only `config.json` mount. Source, lint rules, and formatter config are baked into the image at build time and are not modified at runtime.
 
