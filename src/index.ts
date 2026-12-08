@@ -26,7 +26,7 @@ import {
 	navigateToTarget,
 	AUTOPLAY_LAUNCH_ARGS,
 } from "@/browser/autoplay";
-import { loadConfig, type StreamerConfig } from "@/config";
+import { loadConfig, type NavigationCacheMode, type StreamerConfig } from "@/config";
 import { error, log } from "@/platform/logger";
 import { runtimeName } from "@/platform/runtime";
 import { resolveAdminPassword } from "@/platform/auth";
@@ -73,7 +73,8 @@ let reloadingPage = false;
 /** Current capture stream; stale streams must not terminate the live pipeline. */
 let activeCapture: Readable | null = null;
 /** Assigned after the capture page exists so the HTTP server can trigger reloads. */
-let reloadPage: ((next?: { url?: string; clickPlayTarget?: string }) => Promise<void>) | null = null;
+let reloadPage: ((next?: { url?: string; clickPlayTarget?: string; cache?: NavigationCacheMode }) => Promise<void>) | null =
+	null;
 /** Timer for proactive page and browser-capture refreshes. */
 let automaticReloadTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -263,18 +264,23 @@ async function startStreaming(config: StreamerConfig): Promise<void> {
 		let currentTarget: PageTarget = { url: config.targetUrl, clickPlayTarget: config.clickPlayTarget };
 
 		/** Load a URL, click its play control if set, and attach a fresh capture. */
-		const openAndCapture = async (target: PageTarget): Promise<void> => {
+		const openAndCapture = async (target: PageTarget, cacheMode?: NavigationCacheMode): Promise<void> => {
 			if (!mediaRelay) {
 				throw new Error("media relay is not initialized");
 			}
+			const cache = cacheMode ?? config.navigation.cacheOnReload;
 			const isOriginalTarget = target.url === config.targetUrl;
+			const preferReload = !(isOriginalTarget && config.embedAsMedia) && target.url === page.url();
 			if (isOriginalTarget && config.embedAsMedia) {
-				await loadMediaStreamTarget(page, target.url, config.embedAsMedia, config.navigation);
+				if (cache !== "default") {
+					log(`Reloading ${config.embedAsMedia} stream (cache: ${cache})...`);
+				}
+				await loadMediaStreamTarget(page, target.url, config.embedAsMedia, config.navigation, cache);
 			} else {
 				log(
-					`Navigating to ${target.url} (waitUntil: ${config.navigation.waitUntil}, timeout: ${config.navigation.timeoutMs}ms)...`,
+					`Navigating to ${target.url} (waitUntil: ${config.navigation.waitUntil}, timeout: ${config.navigation.timeoutMs}ms, cache: ${cache})...`,
 				);
-				await navigateToTarget(page, target.url, config.navigation);
+				await navigateToTarget(page, target.url, config.navigation, cache, { preferReload });
 			}
 			if (target.clickPlayTarget) {
 				log(`Clicking play target ${target.clickPlayTarget}...`);
@@ -285,7 +291,7 @@ async function startStreaming(config: StreamerConfig): Promise<void> {
 			markPageStarted();
 		};
 
-		reloadPage = async (next?: { url?: string; clickPlayTarget?: string }): Promise<void> => {
+		reloadPage = async (next?: { url?: string; clickPlayTarget?: string; cache?: NavigationCacheMode }): Promise<void> => {
 			if (reloadingPage) {
 				throw new Error("page reload already in progress");
 			}
@@ -298,14 +304,15 @@ async function startStreaming(config: StreamerConfig): Promise<void> {
 				if (next?.url) {
 					currentTarget = { url: next.url, clickPlayTarget: next.clickPlayTarget };
 				}
+				const cacheMode = next?.cache ?? config.navigation.cacheOnReload;
 				await mediaRelay.switchToFallback();
 				try {
-					await openAndCapture(currentTarget);
+					await openAndCapture(currentTarget, cacheMode);
 				} catch (err) {
 					error(`Page load failed, returning to ${previousTarget.url}`, err);
 					currentTarget = previousTarget;
 					try {
-						await openAndCapture(currentTarget);
+						await openAndCapture(currentTarget, cacheMode);
 					} catch (restoreError) {
 						error("Failed to restore the previous page", restoreError);
 						throw restoreError;
@@ -392,17 +399,17 @@ if (adminPassword.source === "generated") {
 	log(`Generated admin password: ${adminPassword.password}`);
 }
 controlServer = await startControlServer(config.control, adminPassword.password, {
-	reload: async () => {
+	reload: async (request) => {
 		if (!reloadPage) {
 			throw new Error("browser page is not ready");
 		}
-		await reloadPage();
+		await reloadPage({ cache: request.cache });
 	},
 	navigate: async (request) => {
 		if (!reloadPage) {
 			throw new Error("browser page is not ready");
 		}
-		await reloadPage({ url: request.newUrl, clickPlayTarget: request.clickPlayTarget });
+		await reloadPage({ url: request.newUrl, clickPlayTarget: request.clickPlayTarget, cache: request.cache });
 	},
 });
 const captureRates = [

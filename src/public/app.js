@@ -28,9 +28,22 @@ const supportedOperations = {
 				type: "string",
 				required: false,
 			},
+			cache: {
+				type: "string",
+				required: false,
+			},
 		},
 	},
-	reload: { method: "POST", auth: true },
+	reload: {
+		method: "POST",
+		auth: true,
+		body: {
+			cache: {
+				type: "string",
+				required: false,
+			},
+		},
+	},
 };
 
 /** HTML input type used for a schema field. */

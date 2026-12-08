@@ -83,14 +83,16 @@ curl http://127.0.0.1:8787/api/ping
 curl http://127.0.0.1:8787/api/admin_ping \
 	-H "Authorization: Bearer $(cat admin_password)"
 curl -X POST http://127.0.0.1:8787/api/reload \
-	-H "Authorization: Bearer $(cat admin_password)"
+	-H "Authorization: Bearer $(cat admin_password)" \
+	-H "Content-Type: application/json" \
+	-d '{"cache":"hard"}'
 curl -X POST http://127.0.0.1:8787/api/navigate \
 	-H "Authorization: Bearer $(cat admin_password)" \
 	-H "Content-Type: application/json" \
-	-d '{"newUrl":"https://example.com","clickPlayTarget":".ytp-play-button"}"
+	-d '{"newUrl":"https://example.com","clickPlayTarget":".ytp-play-button","cache":"purge"}"
 ```
 
-`/api/ping` is unauthenticated. `/api/admin_ping`, `POST /api/reload`, and `POST /api/navigate` require the `Authorization: Bearer ...` header. Reload switches the persistent output to an FFmpeg-generated loading screen, reloads the current Chromium page, and switches back after fresh browser frames arrive. Navigate does the same swap for a new `http`/`https` URL supplied as JSON `{ "newUrl": "...", "clickPlayTarget": "..." }`; `clickPlayTarget` is an optional CSS selector clicked after load. Later reloads use that URL and selector. Set `auth.admin_password` in `config.json` to use an explicit password; otherwise the process reads `admin_password` from its working directory and creates it with owner-only permissions when missing. The generated password is printed once at startup, so protect application logs.
+`/api/ping` is unauthenticated. `/api/admin_ping`, `POST /api/reload`, and `POST /api/navigate` require the `Authorization: Bearer ...` header. Reload switches the persistent output to an FFmpeg-generated loading screen, reloads the current Chromium page, and switches back after fresh browser frames arrive. Navigate does the same swap for a new `http`/`https` URL supplied as JSON `{ "newUrl": "...", "clickPlayTarget": "..." }`; `clickPlayTarget` is an optional CSS selector clicked after load. Optional `"cache"` on reload or navigate overrides `navigation.cacheOnReload` for that request: `"default"` (normal Chromium caching), `"hard"` (bypass cache for that load — DevTools empty-cache hard reload), or `"purge"` (`Network.clearBrowserCache` then reload). Later reloads use that URL and selector. Set `auth.admin_password` in `config.json` to use an explicit password; otherwise the process reads `admin_password` from its working directory and creates it with owner-only permissions when missing. The generated password is printed once at startup, so protect application logs.
 
 The server binds to loopback by default. The built-in Docker runners override this to bind inside the container and publish only to host loopback (`127.0.0.1:8787`). To reach it from another machine, explicitly publish the port externally, set `control.host` to `0.0.0.0`, and protect the network path with a firewall or reverse proxy. When using Docker, mount a persistent password file at `/app/admin_password` if the generated credential must survive container replacement:
 
@@ -282,6 +284,7 @@ Runtime settings live in **`config.json`**, loaded at startup via the `CONFIG_PA
 | `navigation.clickRetryAfter`  | `5` — seconds between play-button selector retries                                            |
 | `navigation.clickTimeout`     | `30` — seconds to keep looking for the play-button selector                                   |
 | `navigation.reloadAfterHours` | `12` — proactively recreate the page and browser audio capture; `0` disables automatic refreshes |
+| `navigation.cacheOnReload`  | `default` — Chromium HTTP cache for scheduled reload, `POST /api/reload`, and `POST /api/navigate` (`hard` = bypass cache; `purge` = clear browser cache first); per-request `"cache"` in JSON overrides |
 | `stream.audio`                | `true`                                                                                        |
 | `stream.video`                | `true`                                                                                        |
 | `stream.videoMbitsPerSecond`  | `8` — MediaRecorder capture bitrate in Mbit/s; Chrome defaults ~2.5 Mbps and cause artifacts  |

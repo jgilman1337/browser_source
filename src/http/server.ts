@@ -12,7 +12,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import { error, log } from "@/platform/logger";
 import { registerAdminNavigateEndpoint, type NavigateRequest } from "@/http/admin-navigate";
 import { registerAdminPingEndpoint } from "@/http/admin-ping";
-import { registerAdminReloadEndpoint } from "@/http/admin-reload";
+import { registerAdminReloadEndpoint, type ReloadRequest } from "@/http/admin-reload";
 import { registerPingEndpoint } from "@/http/ping";
 import { registerUptimeEndpoint } from "@/http/uptime";
 
@@ -24,7 +24,7 @@ export type ControlServerConfig = {
 
 /** Administrative callbacks exposed by the control server. */
 export type ControlServerHandlers = {
-	reload: () => Promise<void>;
+	reload: (request: ReloadRequest) => Promise<void>;
 	navigate: (request: NavigateRequest) => Promise<void>;
 };
 

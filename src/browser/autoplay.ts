@@ -1,4 +1,4 @@
-import type { NavigationConfig } from "@/config";
+import type { NavigationCacheMode, NavigationConfig, NavigationWaitUntil } from "@/config";
 import { log } from "@/platform/logger";
 
 type PageWithTimeouts = {
@@ -10,16 +10,91 @@ type PageWithGoto = PageWithTimeouts & {
 	goto(url: string, options?: unknown): Promise<unknown>;
 };
 
+type CDPSessionLike = {
+	send(method: string, params?: Record<string, unknown>): Promise<unknown>;
+	detach(): Promise<void>;
+};
+
+type PageLoadOptions = {
+	/** Use Page.reload instead of goto when reloading the current document URL. */
+	preferReload?: boolean;
+};
+
+type PageWithCacheControl = PageWithTimeouts & {
+	createCDPSession(): Promise<CDPSessionLike>;
+	reload(options?: { waitUntil?: NavigationWaitUntil; timeout?: number }): Promise<unknown>;
+	waitForNavigation(options?: { waitUntil?: NavigationWaitUntil; timeout?: number }): Promise<unknown>;
+};
+
+type PageWithCache = PageWithGoto & PageWithCacheControl;
+
 /** Apply navigation timeout defaults to page.goto and waitForSelector calls. */
 export function applyNavigationTimeouts(page: PageWithTimeouts, navigation: NavigationConfig): void {
 	page.setDefaultNavigationTimeout(navigation.timeoutMs);
 	page.setDefaultTimeout(navigation.timeoutMs);
 }
 
-/** Navigate to an HTML page using configured waitUntil and timeout. */
-export async function navigateToTarget(page: PageWithGoto, url: string, navigation: NavigationConfig): Promise<void> {
+/** Run one page load with optional Chromium cache bypass or purge. */
+async function runPageLoad(
+	page: PageWithCacheControl,
+	navigation: NavigationConfig,
+	cache: NavigationCacheMode,
+	load: () => Promise<void>,
+	options?: PageLoadOptions,
+): Promise<void> {
 	applyNavigationTimeouts(page, navigation);
-	await page.goto(url, { waitUntil: navigation.waitUntil, timeout: navigation.timeoutMs });
+	const waitOptions = { waitUntil: navigation.waitUntil, timeout: navigation.timeoutMs };
+
+	if (cache === "default") {
+		if (options?.preferReload) {
+			await page.reload(waitOptions);
+			return;
+		}
+		await load();
+		return;
+	}
+
+	const client = await page.createCDPSession();
+	try {
+		if (cache === "purge") {
+			await client.send("Network.clearBrowserCache");
+		}
+		if (cache === "hard" && options?.preferReload) {
+			const navigationDone = page.waitForNavigation(waitOptions);
+			await client.send("Page.reload", { ignoreCache: true });
+			await navigationDone;
+			return;
+		}
+		if (cache === "hard") {
+			await client.send("Network.setCacheDisabled", { cacheDisabled: true });
+			try {
+				await load();
+			} finally {
+				await client.send("Network.setCacheDisabled", { cacheDisabled: false });
+			}
+			return;
+		}
+		if (options?.preferReload) {
+			await page.reload(waitOptions);
+			return;
+		}
+		await load();
+	} finally {
+		await client.detach();
+	}
+}
+
+/** Navigate to an HTML page using configured waitUntil, timeout, and cache mode. */
+export async function navigateToTarget(
+	page: PageWithCache,
+	url: string,
+	navigation: NavigationConfig,
+	cache: NavigationCacheMode = "default",
+	options?: PageLoadOptions,
+): Promise<void> {
+	await runPageLoad(page, navigation, cache, async () => {
+		await page.goto(url, { waitUntil: navigation.waitUntil, timeout: navigation.timeoutMs });
+	}, options);
 }
 
 type PageLike = {
@@ -145,18 +220,18 @@ function escapeHtmlAttr(value: string): string {
  * Chromium follows HTTP redirects when fetching the media element's src.
  */
 export async function loadMediaStreamTarget(
-	page: PageWithContent & PageWithTimeouts,
+	page: PageWithContent & PageWithCacheControl,
 	url: string,
 	kind: "audio" | "video",
 	navigation: NavigationConfig,
+	cache: NavigationCacheMode = "default",
 ): Promise<void> {
 	const tag = kind;
 	const escapedUrl = escapeHtmlAttr(url);
-	applyNavigationTimeouts(page, navigation);
-	await page.setContent(
-		`<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;}</style></head><body><${tag} src="${escapedUrl}" autoplay></${tag}></body></html>`,
-		{ waitUntil: navigation.waitUntil, timeout: navigation.timeoutMs },
-	);
+	const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;}</style></head><body><${tag} src="${escapedUrl}" autoplay></${tag}></body></html>`;
+	await runPageLoad(page, navigation, cache, async () => {
+		await page.setContent(html, { waitUntil: navigation.waitUntil, timeout: navigation.timeoutMs });
+	});
 }
 
 /** Inject CSS before page scripts run to hide horizontal and vertical scrollbars. */

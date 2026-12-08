@@ -12,7 +12,14 @@ import { access, readFile } from "@/platform/fs";
 import type { BrowserMimeType } from "puppeteer-stream";
 import { z } from "zod";
 
-import { DEFAULT_STREAMER_CONFIG, NAVIGATION_WAIT_UNTIL, XVFB_COLOR_DEPTH } from "@/config/defaults";
+import {
+	DEFAULT_STREAMER_CONFIG,
+	NAVIGATION_CACHE_MODES,
+	NAVIGATION_WAIT_UNTIL,
+	XVFB_COLOR_DEPTH,
+} from "@/config/defaults";
+
+export { NAVIGATION_CACHE_MODES };
 import { ffmpegSchema, parseFfmpegConfig, supportedEnum } from "@/streaming/ffmpeg-config";
 
 /** Zod schema for puppeteer-stream `BrowserMimeType` (compile-time union, runtime string). */
@@ -39,6 +46,8 @@ export const navigationSchema = z.object({
 	clickTimeout: z.number().positive("navigation.clickTimeout must be a positive number of seconds."),
 	/** Hours between proactive page and browser-capture refreshes; zero disables automatic refreshes. */
 	reloadAfterHours: z.number().min(0, "navigation.reloadAfterHours must be a non-negative number of hours."),
+	/** Default Chromium cache behavior for reload and navigate when the request does not override `cache`. */
+	cacheOnReload: supportedEnum(NAVIGATION_CACHE_MODES, "navigation.cacheOnReload"),
 });
 
 /** Resolved navigation settings after defaults are applied. */
@@ -46,6 +55,9 @@ export type NavigationConfig = z.infer<typeof navigationSchema>;
 
 /** Allowed Puppeteer lifecycle events for `navigation.waitUntil`. */
 export type NavigationWaitUntil = NavigationConfig["waitUntil"];
+
+/** Chromium HTTP cache mode for reload and navigate. */
+export type NavigationCacheMode = NavigationConfig["cacheOnReload"];
 
 /** `stream` block — which tracks puppeteer-stream captures from the page. */
 const streamSchema = z.object({

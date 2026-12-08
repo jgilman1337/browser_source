@@ -3,13 +3,15 @@
  */
 import type { Router } from "express";
 
+import type { NavigationCacheMode } from "@/config";
 import { adminPasswordsMatch } from "@/platform/auth";
-import { getBearerToken, parseNewUrl, parseOptionalSelector, readJsonObject } from "@/http/utils";
+import { getBearerToken, parseNewUrl, parseOptionalCacheMode, parseOptionalSelector, readJsonObject } from "@/http/utils";
 import { error } from "@/platform/logger";
 
 export type NavigateRequest = {
 	newUrl: string;
 	clickPlayTarget?: string;
+	cache?: NavigationCacheMode;
 };
 
 type NavigateHandler = (request: NavigateRequest) => Promise<void>;
@@ -29,6 +31,7 @@ export function registerAdminNavigateEndpoint(router: Router, password: string, 
 			payload = {
 				newUrl: parseNewUrl(body.newUrl),
 				clickPlayTarget: parseOptionalSelector(body.clickPlayTarget, "clickPlayTarget"),
+				cache: parseOptionalCacheMode(body.cache),
 			};
 		} catch (parseError) {
 			const message =
@@ -43,7 +46,12 @@ export function registerAdminNavigateEndpoint(router: Router, password: string, 
 
 		try {
 			await navigate(payload);
-			response.json({ status: "ok", url: payload.newUrl, clickPlayTarget: payload.clickPlayTarget ?? null });
+			response.json({
+				status: "ok",
+				url: payload.newUrl,
+				clickPlayTarget: payload.clickPlayTarget ?? null,
+				cache: payload.cache ?? null,
+			});
 		} catch (navigateError) {
 			error("Page navigation failed", navigateError);
 			response.status(503).json({

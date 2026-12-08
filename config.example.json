@@ -14,7 +14,8 @@
 		"waitUntil": "load",
 		"clickRetryAfter": 5,
 		"clickTimeout": 30,
-		"reloadAfterHours": 12
+		"reloadAfterHours": 12,
+		"cacheOnReload": "default"
 	},
 	"stream": {
 		"audio": true,

@@ -3,6 +3,8 @@
  */
 import type { Request } from "express";
 
+import { NAVIGATION_CACHE_MODES, type NavigationCacheMode } from "@/config";
+
 /** Return the bearer token from an Authorization header, if correctly shaped. */
 export function getBearerToken(request: Request): string | undefined {
 	// Read the standard bearer-token authorization header.
@@ -44,6 +46,21 @@ export function parseNewUrl(value: unknown): string {
 		throw new Error("newUrl must be an http or https URL");
 	}
 	return url.href;
+}
+
+/** Return a cache mode from an optional JSON field, or undefined when omitted. */
+export function parseOptionalCacheMode(value: unknown): NavigationCacheMode | undefined {
+	if (value === undefined || value === null) {
+		return undefined;
+	}
+	if (typeof value !== "string") {
+		throw new Error("cache must be a string");
+	}
+	const normalized = value.trim().toLowerCase();
+	if ((NAVIGATION_CACHE_MODES as readonly string[]).includes(normalized)) {
+		return normalized as NavigationCacheMode;
+	}
+	throw new Error(`cache must be one of: ${NAVIGATION_CACHE_MODES.join(", ")}`);
 }
 
 /** Return a CSS selector from an optional JSON field, or undefined when omitted. */

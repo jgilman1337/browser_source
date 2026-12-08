@@ -64,6 +64,12 @@ export const DEFAULT_PUPPETEER_HEADLESS = false;
 /** Puppeteer waitUntil values for page.goto / page.setContent. */
 export const NAVIGATION_WAIT_UNTIL = ["load", "domcontentloaded", "networkidle0", "networkidle2"] as const;
 
+/**
+ * Chromium HTTP cache handling for proactive reloads and admin reload/navigate.
+ * `hard` bypasses cache for that load; `purge` clears the browser cache first.
+ */
+export const NAVIGATION_CACHE_MODES = ["default", "hard", "purge"] as const;
+
 /** Default navigation — `load` suits ad/stream-heavy pages; `networkidle2` often times out. */
 export const DEFAULT_NAVIGATION = {
 	timeoutMs: 15_000,
@@ -74,6 +80,8 @@ export const DEFAULT_NAVIGATION = {
 	clickTimeout: 30,
 	/** Hours between proactive page and browser-capture refreshes. */
 	reloadAfterHours: 12,
+	/** HTTP cache behavior for reload and navigate (`default` uses normal Chromium caching). */
+	cacheOnReload: "default" as (typeof NAVIGATION_CACHE_MODES)[number],
 };
 
 /** Raw decoded video kept ahead of the compositor before output starts (tab-capture path only). */
