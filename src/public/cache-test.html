@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Cache test</title>
+		<style>
+			:root {
+				color-scheme: dark light;
+				font-family: system-ui, sans-serif;
+			}
+			body {
+				margin: 0;
+				padding: 2rem;
+				line-height: 1.45;
+			}
+			h1 {
+				font-size: clamp(2rem, 6vw, 4rem);
+				margin: 0 0 0.5rem;
+			}
+			.metric {
+				font-size: clamp(1.25rem, 4vw, 2.5rem);
+				margin: 0.75rem 0;
+				font-variant-numeric: tabular-nums;
+			}
+			.metric strong {
+				display: inline-block;
+				min-width: 6ch;
+			}
+			.hint {
+				max-width: 42rem;
+				opacity: 0.85;
+			}
+			code {
+				font-size: 0.95em;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>Cache test</h1>
+		<p class="metric"><strong id="doc-loads">—</strong> document loads (this tab)</p>
+		<p class="metric"><strong id="payload-seq">—</strong> cached JSON <code>sequence</code></p>
+		<p class="metric"><strong id="payload-time">—</strong> cached JSON <code>issuedAt</code></p>
+		<p class="hint">
+			Point <code>targetUrl</code> at
+			<code>http://127.0.0.1:8787/cache-test.html</code> (same host as the control server inside the container).
+			Then use admin <strong>reload</strong>: <code>default</code> usually keeps the same JSON sequence;
+			<code>hard</code> or <code>purge</code> should bump it. Document loads always increase.
+		</p>
+		<script>
+			const docLoadsEl = document.querySelector("#doc-loads");
+			const payloadSeqEl = document.querySelector("#payload-seq");
+			const payloadTimeEl = document.querySelector("#payload-time");
+
+			const docLoads = Number(sessionStorage.getItem("cacheTestDocLoads") || "0") + 1;
+			sessionStorage.setItem("cacheTestDocLoads", String(docLoads));
+			docLoadsEl.textContent = String(docLoads);
+
+			fetch("/cache-test/payload.json")
+				.then((response) => response.json())
+				.then((body) => {
+					payloadSeqEl.textContent = String(body.sequence);
+					payloadTimeEl.textContent = body.issuedAt;
+				})
+				.catch((fetchError) => {
+					payloadSeqEl.textContent = "error";
+					payloadTimeEl.textContent = fetchError instanceof Error ? fetchError.message : "fetch failed";
+				});
+		</script>
+	</body>
+</html>

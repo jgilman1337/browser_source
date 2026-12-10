@@ -8,6 +8,28 @@ const operationInput = document.querySelector("#operation");
 const operationParams = document.querySelector("#operation-params");
 const result = document.querySelector("#result");
 
+/** Matches `NAVIGATION_CACHE_MODES` in server config. */
+const NAVIGATION_CACHE_MODES = ["default", "hard", "purge"];
+
+const navigationCacheModeLabels = {
+	default: "default — normal Chromium caching",
+	hard: "hard — bypass cache for this load",
+	purge: "purge — clear browser cache, then reload",
+};
+
+/** Optional `cache` body field for reload and navigate. */
+const navigationCacheField = {
+	type: "enum",
+	required: false,
+	options: [
+		{ value: "", label: "Config default (navigation.cacheOnReload)" },
+		...NAVIGATION_CACHE_MODES.map((value) => ({
+			value,
+			label: navigationCacheModeLabels[value],
+		})),
+	],
+};
+
 // Define the list of supported control operations.
 const supportedOperations = {
 	// Public endpoints.
@@ -28,20 +50,14 @@ const supportedOperations = {
 				type: "string",
 				required: false,
 			},
-			cache: {
-				type: "string",
-				required: false,
-			},
+			cache: navigationCacheField,
 		},
 	},
 	reload: {
 		method: "POST",
 		auth: true,
 		body: {
-			cache: {
-				type: "string",
-				required: false,
-			},
+			cache: navigationCacheField,
 		},
 	},
 };
@@ -86,32 +102,56 @@ const syncOperationParams = () => {
 		const valueRow = document.createElement("div");
 		valueRow.className = "param-value";
 
-		const input = document.createElement("input");
-		input.id = fieldId;
-		input.name = key;
-		input.type = inputTypeBySchema[field.type] ?? "text";
-		input.placeholder = "Value";
-		input.autocomplete = "off";
-		input.dataset.required = field.required ? "true" : "false";
-		if (field.required) {
-			input.setAttribute("aria-required", "true");
+		/** @type {HTMLInputElement | HTMLSelectElement} */
+		let control;
+		if (field.type === "enum" && Array.isArray(field.options)) {
+			const select = document.createElement("select");
+			select.id = fieldId;
+			select.name = key;
+			select.dataset.required = field.required ? "true" : "false";
+			if (field.required) {
+				select.setAttribute("aria-required", "true");
+			}
+			field.options.forEach((optionSpec) => {
+				const option = document.createElement("option");
+				option.value = optionSpec.value;
+				option.textContent = optionSpec.label ?? optionSpec.value;
+				select.append(option);
+			});
+			control = select;
+		} else {
+			const input = document.createElement("input");
+			input.id = fieldId;
+			input.name = key;
+			input.type = inputTypeBySchema[field.type] ?? "text";
+			input.placeholder = "Value";
+			input.autocomplete = "off";
+			input.dataset.required = field.required ? "true" : "false";
+			if (field.required) {
+				input.setAttribute("aria-required", "true");
+			}
+			control = input;
 		}
 
-		const clear = document.createElement("button");
-		clear.type = "button";
-		clear.className = "icon-button param-clear";
-		clear.setAttribute("aria-label", `Clear ${key}`);
-		clear.addEventListener("click", () => {
-			input.value = "";
-			input.focus();
-		});
+		valueRow.append(control);
 
-		const icon = document.createElement("span");
-		icon.className = "close-icon";
-		icon.setAttribute("aria-hidden", "true");
-		clear.append(icon);
+		// Enums already include an empty "config default" option. A second clear control only duplicates it.
+		if (field.type !== "enum") {
+			const clear = document.createElement("button");
+			clear.type = "button";
+			clear.className = "icon-button param-clear";
+			clear.setAttribute("aria-label", `Clear ${key}`);
+			clear.addEventListener("click", () => {
+				control.value = "";
+				control.focus();
+			});
 
-		valueRow.append(input, clear);
+			const icon = document.createElement("span");
+			icon.className = "close-icon";
+			icon.setAttribute("aria-hidden", "true");
+			clear.append(icon);
+			valueRow.append(clear);
+		}
 		wrapper.append(label, valueRow);
 		operationParams.append(wrapper);
 	});

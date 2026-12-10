@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import express, { type NextFunction, type Request, type Response } from "express";
 
 import { error, log } from "@/platform/logger";
+import { registerCacheTestEndpoint } from "@/http/cache-test";
 import { registerAdminNavigateEndpoint, type NavigateRequest } from "@/http/admin-navigate";
 import { registerAdminPingEndpoint } from "@/http/admin-ping";
 import { registerAdminReloadEndpoint, type ReloadRequest } from "@/http/admin-reload";
@@ -68,6 +69,8 @@ export async function startControlServer(
 	registerAdminNavigateEndpoint(router, password, handlers.navigate);
 	// Mount all control endpoints below the frontend-friendly API namespace.
 	app.use("/api", router);
+	// Public cache demo JSON (see `/cache-test.html` in static assets).
+	registerCacheTestEndpoint(app);
 	// Serve the small control frontend from the server root.
 	app.use(express.static(PUBLIC_DIRECTORY));
 
