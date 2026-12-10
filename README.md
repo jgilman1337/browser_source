@@ -434,7 +434,7 @@ The container only receives a read-only `config.json` mount. Source, lint rules,
 | `npm run typecheck`    | `tsc --noEmit`                        |
 | `npm run dev:node`     | Run `src/index.ts` with tsx (Node)    |
 | `npm run dev:bun`      | Run `src/index.ts` with Bun           |
-| `npm run listen`       | Persistent SRT listener with `ffplay` |
+| `npm run listen`       | Single-preview-window SRT listener (idle slate offline, live when connected; ffmpeg restarts on drop, mpv window stays open) |
 
 Requires `npm install` or `bun install` on the host (`node_modules/`).
 
@@ -445,7 +445,7 @@ npm install
 cp config.example.json config.json
 # edit config.json
 
-npm run listen                              # separate terminal; restarts for each caller
+npm run listen                              # separate terminal; one mpv window, idle ↔ live on reconnect
 
 npm run docker:run
 
@@ -454,6 +454,8 @@ npm run lint
 npm run format:check
 npm run typecheck
 ```
+
+Set `LISTEN_IDLE_SLATE=0` to play the SRT feed only, with no idle slate.
 
 ## Project structure
 
